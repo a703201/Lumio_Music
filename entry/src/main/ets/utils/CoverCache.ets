@@ -184,7 +184,7 @@ export class CoverCache {
     let file: fileIo.File | undefined;
     try {
       extractor = await media.createAVMetadataExtractor();
-      file = fileIo.openSync(src, fileIo.OpenMode.READ_ONLY);
+      file = await fileIo.open(src, fileIo.OpenMode.READ_ONLY);
       extractor.fdSrc = { fd: file.fd, offset: 0, length: -1 } as media.AVFileDescriptor;
       await extractor.fetchMetadata();
       return await extractor.fetchAlbumCover();
@@ -201,7 +201,7 @@ export class CoverCache {
       }
       if (file) {
         try {
-          fileIo.closeSync(file);
+          await fileIo.close(file);
         } catch (_) {
           // ignore
         }
