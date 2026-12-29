@@ -146,8 +146,25 @@ export struct LocalLibrary {
     this.applyLibrarySort(this.sortMode);
   }
 
+  private async copyMusicFile(uri: string, destPath: string): Promise<void> {
+    const srcFile: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
+    try {
+      const destFile: fs.File = await fs.open(destPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY);
+      try {
+        await fs.copyFile(srcFile.fd, destFile.fd);
+      } finally {
+        await fs.close(destFile);
+      }
+    } finally {
+      await fs.close(srcFile);
+    }
+  }
+
   // 原歌曲页的导入功能，已迁移至音乐库页
   async onPickMusic(): Promise<void> {
+    if (this.isLoading) {
+      return;
+    }
     try {
       const documentPicker = new picker.DocumentViewPicker();
       const documentOptions = new picker.DocumentSelectOptions();
@@ -159,11 +176,11 @@ export struct LocalLibrary {
         const context = AppStorage.get<common.UIAbilityContext>('context') as common.UIAbilityContext;
         const downloadDir = context.filesDir + '/download';
         try {
-          if (!fs.accessSync(downloadDir)) {
-            fs.mkdirSync(downloadDir);
+          if (!(await fs.access(downloadDir))) {
+            await fs.mkdir(downloadDir);
           }
         } catch (e) {
-          try { fs.mkdirSync(downloadDir); } catch (err) {}
+          try { await fs.mkdir(downloadDir); } catch (err) {}
         }
         const newSongs: SongItem[] = [];
         for (const uri of result) {
@@ -174,11 +191,7 @@ export struct LocalLibrary {
             const destPath = downloadDir + '/' + fileName;
             let srcPath: string = uri;
             try {
-              const srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-              const destFile = fs.openSync(destPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY);
-              fs.copyFileSync(srcFile.fd, destFile.fd);
-              fs.closeSync(srcFile.fd);
-              fs.closeSync(destFile.fd);
+              await this.copyMusicFile(uri, destPath);
               srcPath = destPath;
             } catch (copyErr) {
               srcPath = uri;
